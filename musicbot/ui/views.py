@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
 from collections.abc import Awaitable, Callable
@@ -18,6 +19,9 @@ from musicbot.ui import embeds
 from musicbot.ui.format import escape, format_duration, truncate
 
 log = logging.getLogger(__name__)
+
+PROGRESS_REFRESH_SECONDS = 10.0
+"""How often a "Now playing" message is redrawn so its progress bar moves."""
 
 _NEXT_LOOP = {
     LoopMode.OFF: LoopMode.TRACK,
@@ -72,7 +76,45 @@ class NowPlayingView(_BaseView):
     def __init__(self, player: GuildPlayer, *, timeout: float | None = None) -> None:
         super().__init__(timeout=timeout)
         self.player = player
+        self._track = player.current
+        self._refresh_task: asyncio.Task[None] | None = None
         self._sync_labels()
+
+    def attach(self, message: discord.Message | discord.InteractionMessage) -> None:
+        """Remember the message showing this view and keep its progress bar moving."""
+        self.message = message
+        if self._refresh_task is None and not self.is_finished():
+            self._refresh_task = asyncio.create_task(self._refresh_loop())
+
+    def stop(self) -> None:
+        if self._refresh_task is not None:
+            self._refresh_task.cancel()
+            self._refresh_task = None
+        super().stop()
+
+    async def on_timeout(self) -> None:
+        if self._refresh_task is not None:
+            self._refresh_task.cancel()
+            self._refresh_task = None
+        await super().on_timeout()
+
+    async def _refresh_loop(self) -> None:
+        while True:
+            await asyncio.sleep(PROGRESS_REFRESH_SECONDS)
+            if (
+                self.message is None
+                or self.is_finished()
+                or self.player.closed
+                or self.player.current is not self._track
+            ):
+                return
+            self._sync_labels()
+            try:
+                await self.message.edit(embed=embeds.now_playing(self.player), view=self)
+            except discord.NotFound:
+                return  # deleted by someone
+            except discord.HTTPException as exc:
+                log.debug("Refreshing the now-playing message failed: %r", exc)
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if self.player.closed:

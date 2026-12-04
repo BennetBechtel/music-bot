@@ -59,7 +59,7 @@ _BASE_PARAMS: dict[str, Any] = {
     "logger": _YtDlpLogger(),
 }
 _FLAT_PARAMS: dict[str, Any] = {"extract_flat": "in_playlist"}
-_AUDIO_PARAMS: dict[str, Any] = {"format": "bestaudio/best", "noplaylist": True}
+_AUDIO_PARAMS: dict[str, Any] = {"format": "bestaudio[ext=webm]/bestaudio/best", "noplaylist": True}
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,7 +124,13 @@ class YouTubeClient:
         headers = info.get("http_headers")
         user_agent = headers.get("User-Agent") if isinstance(headers, dict) else None
         await _wait_until_available(info.get("available_at"))
-        return Stream(stream_url, resolved, user_agent if isinstance(user_agent, str) else None)
+        ext = info.get("ext")
+        return Stream(
+            stream_url,
+            resolved,
+            user_agent if isinstance(user_agent, str) else None,
+            container=ext if isinstance(ext, str) else None,
+        )
 
     async def _extract(self, target: str, params: dict[str, Any]) -> dict[str, Any]:
         async with self._semaphore:

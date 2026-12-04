@@ -21,9 +21,10 @@ def test_all_values() -> None:
             "MAX_QUEUE": "100",
             "MAX_PLAYLIST": "50",
             "LOG_LEVEL": "debug",
+            "PREFETCH_COUNT": "0",
         }
     )
-    assert settings == Settings("abc", 123456789012345678, 9000, 60, 80, 100, 50, "DEBUG")
+    assert settings == Settings("abc", 123456789012345678, 9000, 60, 80, 100, 50, "DEBUG", 0)
 
 
 def test_empty_optional_values_use_defaults() -> None:
@@ -42,6 +43,7 @@ def test_empty_optional_values_use_defaults() -> None:
         ({"DISCORD_TOKEN": "a", "DEFAULT_VOLUME": "151"}, "DEFAULT_VOLUME"),
         ({"DISCORD_TOKEN": "a", "DEV_GUILD_ID": "x"}, "DEV_GUILD_ID"),
         ({"DISCORD_TOKEN": "a", "LOG_LEVEL": "LOUD"}, "LOG_LEVEL"),
+        ({"DISCORD_TOKEN": "a", "PREFETCH_COUNT": "11"}, "PREFETCH_COUNT"),
     ],
 )
 def test_invalid(env: dict[str, str], message: str) -> None:

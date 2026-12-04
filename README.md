@@ -27,7 +27,8 @@ musicbot/
   bot.py           intents, wiring, command sync        health.py   GET /health
   checks.py        voice-channel permission checks      errors.py   MusicError (user-facing)
   audio/           track.py (Track, Stream), queue.py (TrackQueue, loop modes),
-                   player.py (GuildPlayer: one playback task per server), manager.py
+                   player.py (GuildPlayer: one playback task per server), manager.py,
+                   prebuffer.py (buffers the start of upcoming tracks in memory)
   sources/         resolver.py (input -> tracks), youtube.py (yt-dlp), spotify.py
   cogs/music.py    slash commands and voice events
   ui/              embeds.py, views.py (buttons/selects), notifier.py (channel
@@ -73,6 +74,7 @@ musicbot/
 | `DEFAULT_VOLUME` | `50` | Percent, 0-150 |
 | `MAX_QUEUE` | `500` | Tracks per server |
 | `MAX_PLAYLIST` | `200` | Tracks loaded from one playlist |
+| `PREFETCH_COUNT` | `3` | Upcoming tracks resolved and partly downloaded ahead of time (0 turns it off) |
 | `LOG_LEVEL` | `INFO` | |
 
 ## Development

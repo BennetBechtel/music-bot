@@ -10,15 +10,17 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import itertools
 import logging
 import shlex
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Protocol
 
 import discord
 from discord.channel import VocalGuildChannel
 
+from musicbot.audio.prebuffer import PrebufferedReader, fetch_head
 from musicbot.audio.queue import EndReason, LoopMode, TrackQueue
 from musicbot.audio.track import Stream, Track
 from musicbot.errors import MusicError
@@ -27,13 +29,19 @@ from musicbot.ui.format import format_duration
 log = logging.getLogger(__name__)
 
 _FFMPEG_BEFORE = "-nostdin -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5"
-_FFMPEG_OPTIONS = "-vn"
+_FFMPEG_BEFORE_PIPE = "-nostdin"
+# YouTube serves audio at whatever level it was uploaded at (its own player normalises,
+# the raw stream doesn't). Single-pass EBU R128 loudnorm evens tracks out on the fly;
+# discord.py appends -ar 48000, which undoes loudnorm's internal upsampling.
+_FFMPEG_OPTIONS = "-vn -af loudnorm=I=-16:TP=-1.5:LRA=11"
 _RECONNECT_GRACE = 10.0
 """Seconds to wait for discord.py to re-establish a dropped voice connection."""
 _MIN_PLAY_SECONDS = 2.0
 """A track ending sooner than this (with more left) is treated as a broken stream."""
 _STREAM_MAX_AGE = 3600.0
 """Stream URLs older than this are resolved again; YouTube's expire after about 6 h."""
+
+Prebuffer = Callable[[Stream], Awaitable[Stream]]
 
 
 class StreamResolver(Protocol):
@@ -65,6 +73,8 @@ class GuildPlayer:
         idle_timeout: float,
         volume: int,
         max_queue: int,
+        prefetch_count: int = 3,
+        prebuffer: Prebuffer = fetch_head,
     ) -> None:
         self.voice = voice
         self.guild_id = voice.guild.id
@@ -77,6 +87,8 @@ class GuildPlayer:
         self._on_close = on_close
         self._idle_timeout = idle_timeout
         self._volume = volume / 100
+        self._prefetch_count = prefetch_count
+        self._prebuffer = prebuffer
 
         self._task: asyncio.Task[None] | None = None
         self._alone_task: asyncio.Task[None] | None = None
@@ -85,9 +97,12 @@ class GuildPlayer:
         self._source_done = asyncio.Event()
         self._source: discord.PCMVolumeTransformer[discord.FFmpegPCMAudio] | None = None
         self._source_error: Exception | None = None
+        self._reader: PrebufferedReader | None = None
+        """Feeds ffmpeg when the current source plays from a prebuffered head."""
         self._stream: Stream | None = None
         """Stream of the current/last track, reused when the same track plays again."""
-        self._prefetch: tuple[Track, asyncio.Task[Stream]] | None = None
+        self._prefetched: list[tuple[Track, asyncio.Task[Stream]]] = []
+        """Upcoming tracks being resolved in the background, in queue order."""
 
         self._end_reason = EndReason.FINISHED
         self._abort_load = False
@@ -303,6 +318,7 @@ class GuildPlayer:
         finally:
             self._source = None
             self._paused_at = None
+            self._close_reader()
 
         log.warning("Playback of %r failed again: %r", track.title, self._source_error)
         self._stream = None
@@ -331,33 +347,46 @@ class GuildPlayer:
         stream = self._stream
         if stream is not None and stream.track is track and stream.age < _STREAM_MAX_AGE:
             return stream  # the same track again: track loop, or queue loop of one
-        prefetch, self._prefetch = self._prefetch, None
-        if prefetch is not None:
-            upcoming, task = prefetch
-            if upcoming is track and not task.cancelled():
-                stream = await task
-                if stream.age < _STREAM_MAX_AGE:
-                    return stream
-            else:
-                task.cancel()
+        for index, (upcoming, task) in enumerate(self._prefetched):
+            if upcoming is track:
+                del self._prefetched[index]
+                if not task.cancelled():
+                    stream = await task
+                    if stream.age < _STREAM_MAX_AGE:
+                        return stream
+                break
         return await self._resolver.resolve_stream(track)
 
     def _schedule_prefetch(self) -> None:
-        """Resolve the next queued track in the background while the current one plays,
-        so the next song starts without the multi-second YouTube lookup."""
+        """Resolve the next few queued tracks in the background while the current one
+        plays, and buffer the start of their audio, so the next songs start without the
+        multi-second YouTube lookup. Runs again whenever the queue changes."""
         if self._closing or not self._source_active():
             return
-        upcoming = self.queue.peek()
-        if self._prefetch is not None:
-            if self._prefetch[0] is upcoming:
-                return
-            self._prefetch[1].cancel()
-            self._prefetch = None
-        if upcoming is None:
-            return
-        task = asyncio.create_task(self._resolver.resolve_stream(upcoming))
-        task.add_done_callback(_ignore_prefetch_result)
-        self._prefetch = (upcoming, task)
+        wanted = list(itertools.islice(self.queue, self._prefetch_count))
+        old = self._prefetched
+        new: list[tuple[Track, asyncio.Task[Stream]]] = []
+        previous: asyncio.Task[Stream] | None = None
+        for track in wanted:
+            index = next((i for i, (known, _) in enumerate(old) if known is track), None)
+            if index is not None:
+                task = old.pop(index)[1]
+            else:
+                task = asyncio.create_task(self._prefetch_one(track, previous))
+                task.add_done_callback(_ignore_prefetch_result)
+            new.append((track, task))
+            previous = task
+        for _, task in old:
+            task.cancel()
+        self._prefetched = new
+
+    async def _prefetch_one(self, track: Track, after: asyncio.Task[Stream] | None) -> Stream:
+        # One after another, in queue order: the next track matters most, and parallel
+        # lookups would take the yt-dlp slots that users' /play searches need.
+        if after is not None:
+            await asyncio.wait({after})
+        stream = await self._resolver.resolve_stream(track)
+        return await self._prebuffer(stream)
 
     def _stream_failed(self, track: Track, offset: float, started: float) -> bool:
         """Whether the source ended because of a problem rather than the music ending.
@@ -369,6 +398,8 @@ class GuildPlayer:
             return False  # skipped or stopped on purpose
         if self._source_error is not None:
             return True
+        if self._reader is not None and self._reader.failed:
+            return True  # the prebuffered pipe lost its connection for good
         played = time.monotonic() - started
         remaining = None if track.duration is None else track.duration - offset
         return played < _MIN_PLAY_SECONDS and (
@@ -382,15 +413,25 @@ class GuildPlayer:
     async def _start_source(self, stream: Stream, offset: float) -> float:
         """Start playing ``stream`` at ``offset``; returns the monotonic start time."""
         await self._ensure_connected()
-        before = _FFMPEG_BEFORE
-        if stream.user_agent:
-            before += f" -user_agent {shlex.quote(stream.user_agent)}"
-        if offset:
-            before += f" -ss {offset:.2f}"
-        source = discord.PCMVolumeTransformer(
-            discord.FFmpegPCMAudio(stream.url, before_options=before, options=_FFMPEG_OPTIONS),
-            volume=self._volume,
-        )
+        self._close_reader()
+        if stream.head is not None and not offset:
+            # Start from the buffered head in memory: no wait for the network.
+            self._reader = PrebufferedReader(
+                stream.url, stream.head, size=stream.size, user_agent=stream.user_agent
+            )
+            audio = discord.FFmpegPCMAudio(
+                self._reader, pipe=True, before_options=_FFMPEG_BEFORE_PIPE, options=_FFMPEG_OPTIONS
+            )
+        else:
+            before = _FFMPEG_BEFORE
+            if stream.user_agent:
+                before += f" -user_agent {shlex.quote(stream.user_agent)}"
+            if offset:
+                before += f" -ss {offset:.2f}"
+            audio = discord.FFmpegPCMAudio(
+                stream.url, before_options=before, options=_FFMPEG_OPTIONS
+            )
+        source = discord.PCMVolumeTransformer(audio, volume=self._volume)
         self._source_done.clear()
         self._source_error = None
         self.voice.play(source, after=self._after)
@@ -399,6 +440,11 @@ class GuildPlayer:
         self._started_at = now - offset
         self._paused_at = None
         return now
+
+    def _close_reader(self) -> None:
+        reader, self._reader = self._reader, None
+        if reader is not None:
+            reader.close()
 
     async def _ensure_connected(self) -> None:
         deadline = time.monotonic() + _RECONNECT_GRACE
@@ -446,9 +492,9 @@ class GuildPlayer:
         if self._alone_task is not None:
             self._alone_task.cancel()
             self._alone_task = None
-        if self._prefetch is not None:
-            self._prefetch[1].cancel()
-            self._prefetch = None
+        for _, task in self._prefetched:
+            task.cancel()
+        self._prefetched = []
         self.queue.clear()
         self.current = None
         self._source = None

@@ -7,8 +7,9 @@ the thread hand-off in the player is exercised for real.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import threading
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -17,6 +18,7 @@ import pytest
 
 from musicbot.audio import player as player_module
 from musicbot.audio.player import GuildPlayer
+from musicbot.audio.prebuffer import PrebufferedReader
 from musicbot.audio.queue import LoopMode
 from musicbot.audio.track import Stream, Track
 from musicbot.errors import MusicError
@@ -26,8 +28,11 @@ BOT_ID = 99
 
 
 class FakeFFmpeg(discord.AudioSource):
-    def __init__(self, url: str, *, before_options: str, options: str) -> None:
-        self.url = url
+    def __init__(
+        self, source: Any, *, before_options: str, options: str, pipe: bool = False
+    ) -> None:
+        self.source = source
+        self.url = "pipe" if pipe else source
         self.before_options = before_options
 
     def read(self) -> bytes:
@@ -114,8 +119,18 @@ class FakeEvents:
         self.log.append(f"closed: {reason}")
 
 
+async def no_prebuffer(stream: Stream) -> Stream:
+    return stream
+
+
 class Harness:
-    def __init__(self, idle_timeout: float = 5) -> None:
+    def __init__(
+        self,
+        idle_timeout: float = 5,
+        *,
+        prefetch_count: int = 3,
+        prebuffer: Callable[[Stream], Awaitable[Stream]] = no_prebuffer,
+    ) -> None:
         self.voice = FakeVoice()
         self.resolver = FakeResolver()
         self.events = FakeEvents()
@@ -128,6 +143,8 @@ class Harness:
             idle_timeout=idle_timeout,
             volume=50,
             max_queue=10,
+            prefetch_count=prefetch_count,
+            prebuffer=prebuffer,
         )
 
     @property
@@ -347,6 +364,90 @@ async def test_prefetch_follows_queue_changes() -> None:
     h.voice.finish()
     await started(h, 2)
     assert h.played == ["A", "C"]
+    await h.player.close()
+
+
+async def test_prefetches_the_next_few_tracks() -> None:
+    h = Harness(prefetch_count=2)
+    h.player.start()
+    h.player.enqueue([make_track(name) for name in "ABCD"])
+    await started(h, 1)
+    await until(lambda: h.resolver.calls == ["A", "B", "C"])
+    h.voice.finish()
+    await started(h, 2)
+    await until(lambda: h.resolver.calls == ["A", "B", "C", "D"])  # D moved into range
+    h.voice.finish()
+    await started(h, 3)
+    assert h.played == ["A", "B", "C"]
+    assert h.resolver.calls == ["A", "B", "C", "D"]  # C came from the prefetch
+    await h.player.close()
+
+
+async def test_prefetch_can_be_turned_off() -> None:
+    h = Harness(prefetch_count=0)
+    h.player.start()
+    h.player.enqueue([make_track("A"), make_track("B")])
+    await started(h, 1)
+    await asyncio.sleep(0.02)
+    assert h.resolver.calls == ["A"]
+    await h.player.close()
+
+
+async def test_clearing_the_queue_cancels_prefetches() -> None:
+    h = Harness()
+    h.player.start()
+    h.player.enqueue([make_track("A")])
+    await started(h, 1)
+    h.resolver.release.clear()
+    h.player.enqueue([make_track("B"), make_track("C")])
+    await until(lambda: h.resolver.calls == ["A", "B"])
+    tasks = [task for _, task in h.player._prefetched]
+    h.player.queue.clear()
+    await asyncio.sleep(0)
+    assert all(task.cancelled() for task in tasks)
+    assert h.player._prefetched == []
+    await h.player.close()
+
+
+async def test_prebuffered_stream_plays_through_a_pipe() -> None:
+    async def prebuffer(stream: Stream) -> Stream:
+        return dataclasses.replace(stream, head=b"head", size=100)
+
+    h = Harness(prebuffer=prebuffer)
+    h.player.start()
+    h.player.enqueue([make_track("A"), make_track("B")])
+    await started(h, 1)
+    assert h.played == ["A"]  # nothing prefetched for the first track: plain URL
+    await until(lambda: len(h.player._prefetched) == 1 and h.player._prefetched[0][1].done())
+    h.voice.finish()
+    await started(h, 2)
+    source = h.voice.sources[1]
+    assert source.url == "pipe"
+    assert isinstance(source.source, PrebufferedReader)
+    assert source.before_options == "-nostdin"
+    await h.player.close()
+    assert source.source.closed
+
+
+async def test_failed_pipe_retries_with_a_fresh_url() -> None:
+    async def prebuffer(stream: Stream) -> Stream:
+        return dataclasses.replace(stream, head=b"head", size=100)
+
+    h = Harness(prebuffer=prebuffer)
+    h.player.start()
+    h.player.enqueue([make_track("A", duration=1000), make_track("B", duration=1000)])
+    await started(h, 1)
+    await until(lambda: len(h.player._prefetched) == 1 and h.player._prefetched[0][1].done())
+    h.voice.finish()
+    await started(h, 2)
+    reader = h.voice.sources[1].source
+    assert isinstance(reader, PrebufferedReader)
+    reader.failed = True  # the connection behind the head broke for good
+    h.voice.finish()
+    await started(h, 3)
+    assert h.played == ["A", "pipe", "B"]
+    assert h.resolver.calls == ["A", "B", "B"]  # resolved again for the retry
+    assert h.events.log == ["start A", "start B"]  # a retry, not a new track
     await h.player.close()
 
 

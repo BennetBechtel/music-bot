@@ -60,6 +60,7 @@ class MusicBot(commands.Bot):
             idle_timeout=self.settings.idle_timeout,
             default_volume=self.settings.default_volume,
             max_queue=self.settings.max_queue,
+            prefetch_count=self.settings.prefetch_count,
         )
         await self.add_cog(Music(self, self._players, resolver, youtube))
 

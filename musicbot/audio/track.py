@@ -40,6 +40,12 @@ class Stream:
     track: Track
     user_agent: str | None = None
     created: float = field(default_factory=time.monotonic)
+    container: str | None = None
+    """File extension of the audio, e.g. ``webm``."""
+    head: bytes | None = field(default=None, repr=False)
+    """Start of the audio file, downloaded ahead of time (see ``audio.prebuffer``)."""
+    size: int | None = None
+    """Total file size in bytes, when known from prebuffering."""
 
     @property
     def age(self) -> float:

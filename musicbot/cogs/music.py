@@ -236,7 +236,7 @@ class Music(commands.Cog):
             raise MusicError("Nothing is playing.")
         view = NowPlayingView(player, timeout=300)
         await interaction.response.send_message(embed=embeds.now_playing(player), view=view)
-        view.message = await interaction.original_response()
+        view.attach(await interaction.original_response())
 
     # ------------------------------------------------------------------
     # Queue

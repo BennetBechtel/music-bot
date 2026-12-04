@@ -27,11 +27,13 @@ class ChannelNotifier:
     async def track_started(self, player: GuildPlayer, track: Track) -> None:
         await self._remove_now_playing()
         view = NowPlayingView(player)
-        message = await self._send(embed=embeds.now_playing(player), view=view)
+        # Silent: a new song shouldn't ping everyone in the channel.
+        message = await self._send(embed=embeds.now_playing(player), view=view, silent=True)
         if message is None:
             view.stop()
             return
         self._message, self._view = message, view
+        view.attach(message)
 
     async def track_failed(self, player: GuildPlayer, track: Track, reason: str) -> None:
         await self._send(f"⚠️ Skipping **{escape(track.title)}**: {reason}")
@@ -47,13 +49,14 @@ class ChannelNotifier:
         *,
         embed: discord.Embed | None = None,
         view: discord.ui.View | None = None,
+        silent: bool = False,
     ) -> discord.Message | None:
         try:
             if embed is None:
-                return await self._channel.send(content)
+                return await self._channel.send(content, silent=silent)
             if view is None:
-                return await self._channel.send(content, embed=embed)
-            return await self._channel.send(content, embed=embed, view=view)
+                return await self._channel.send(content, embed=embed, silent=silent)
+            return await self._channel.send(content, embed=embed, view=view, silent=silent)
         except discord.HTTPException as exc:
             log.warning("Couldn't post to the music channel: %r", exc)
             return None

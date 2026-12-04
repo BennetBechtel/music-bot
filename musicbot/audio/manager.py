@@ -25,11 +25,13 @@ class PlayerManager:
         idle_timeout: int,
         default_volume: int,
         max_queue: int,
+        prefetch_count: int,
     ) -> None:
         self._resolver = resolver
         self._idle_timeout = idle_timeout
         self._default_volume = default_volume
         self._max_queue = max_queue
+        self._prefetch_count = prefetch_count
         self._players: dict[int, GuildPlayer] = {}
         self._locks: defaultdict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
 
@@ -69,6 +71,7 @@ class PlayerManager:
                 idle_timeout=self._idle_timeout,
                 volume=self._default_volume,
                 max_queue=self._max_queue,
+                prefetch_count=self._prefetch_count,
             )
             self._players[guild.id] = player
             player.start()

@@ -12,6 +12,7 @@ _DEFAULT_IDLE_TIMEOUT = 300
 _DEFAULT_VOLUME = 50
 _DEFAULT_MAX_QUEUE = 500
 _DEFAULT_MAX_PLAYLIST = 200
+_DEFAULT_PREFETCH_COUNT = 3
 _DEFAULT_LOG_LEVEL = "INFO"
 
 
@@ -29,6 +30,7 @@ class Settings:
     max_queue: int = _DEFAULT_MAX_QUEUE
     max_playlist: int = _DEFAULT_MAX_PLAYLIST
     log_level: str = _DEFAULT_LOG_LEVEL
+    prefetch_count: int = _DEFAULT_PREFETCH_COUNT
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -52,6 +54,7 @@ class Settings:
             default_volume=_int(env, "DEFAULT_VOLUME", _DEFAULT_VOLUME, 0, 150),
             max_queue=_int(env, "MAX_QUEUE", _DEFAULT_MAX_QUEUE, 1, 10000),
             max_playlist=_int(env, "MAX_PLAYLIST", _DEFAULT_MAX_PLAYLIST, 1, 1000),
+            prefetch_count=_int(env, "PREFETCH_COUNT", _DEFAULT_PREFETCH_COUNT, 0, 10),
             log_level=log_level,
         )
 
