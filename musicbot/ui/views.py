@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -16,12 +17,12 @@ from musicbot.audio.track import Track
 from musicbot.checks import ensure_listener
 from musicbot.errors import MusicError
 from musicbot.ui import embeds
-from musicbot.ui.format import escape, format_duration, truncate
+from musicbot.ui.format import escape, format_duration, next_refresh_delay, truncate
 
 log = logging.getLogger(__name__)
 
-PROGRESS_REFRESH_SECONDS = 10.0
-"""How often a "Now playing" message is redrawn so its progress bar moves."""
+_MIN_EDIT_GAP = 1.5
+"""Seconds between redraws of a "Now playing" message, however often it is poked."""
 
 _NEXT_LOOP = {
     LoopMode.OFF: LoopMode.TRACK,
@@ -78,6 +79,9 @@ class NowPlayingView(_BaseView):
         self.player = player
         self._track = player.current
         self._refresh_task: asyncio.Task[None] | None = None
+        self._poke = asyncio.Event()
+        self._poked_at = 0.0
+        self._last_edit = 0.0
         self._sync_labels()
 
     def attach(self, message: discord.Message | discord.InteractionMessage) -> None:
@@ -85,6 +89,11 @@ class NowPlayingView(_BaseView):
         self.message = message
         if self._refresh_task is None and not self.is_finished():
             self._refresh_task = asyncio.create_task(self._refresh_loop())
+
+    def poke(self) -> None:
+        """Redraw soon: the player's state changed (pause, seek, volume, loop)."""
+        self._poked_at = time.monotonic()
+        self._poke.set()
 
     def stop(self) -> None:
         if self._refresh_task is not None:
@@ -99,8 +108,21 @@ class NowPlayingView(_BaseView):
         await super().on_timeout()
 
     async def _refresh_loop(self) -> None:
+        """Redraw when the progress knob moves to its next cell, or soon after a poke."""
         while True:
-            await asyncio.sleep(PROGRESS_REFRESH_SECONDS)
+            track = self.player.current
+            # Paused: nothing moves, so only the slowest refresh (or a poke) is needed.
+            moving = track is not None and not self.player.is_paused
+            duration = track.duration if moving and track is not None else None
+            delay = next_refresh_delay(self.player.position, duration)
+            poked = False
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._poke.wait(), delay)
+                poked = True
+            gap = time.monotonic() - self._last_edit
+            if gap < _MIN_EDIT_GAP:
+                await asyncio.sleep(_MIN_EDIT_GAP - gap)
+            self._poke.clear()
             if (
                 self.message is None
                 or self.is_finished()
@@ -108,7 +130,10 @@ class NowPlayingView(_BaseView):
                 or self.player.current is not self._track
             ):
                 return
+            if poked and self._last_edit >= self._poked_at:
+                continue  # a button already redrew the message after the change
             self._sync_labels()
+            self._last_edit = time.monotonic()
             try:
                 await self.message.edit(embed=embeds.now_playing(self.player), view=self)
             except discord.NotFound:
@@ -130,6 +155,7 @@ class NowPlayingView(_BaseView):
 
     async def _redraw(self, interaction: discord.Interaction) -> None:
         self._sync_labels()
+        self._last_edit = time.monotonic()
         await interaction.response.edit_message(embed=embeds.now_playing(self.player), view=self)
 
     @discord.ui.button(label="Pause", emoji="⏸️", style=discord.ButtonStyle.secondary)

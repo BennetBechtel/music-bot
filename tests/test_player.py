@@ -108,6 +108,10 @@ class FakeResolver:
 class FakeEvents:
     def __init__(self) -> None:
         self.log: list[str] = []
+        self.state_changes = 0
+
+    def state_changed(self, player: GuildPlayer) -> None:
+        self.state_changes += 1
 
     async def track_started(self, player: GuildPlayer, track: Track) -> None:
         self.log.append(f"start {track.title}")
@@ -233,6 +237,7 @@ async def test_seek_restarts_same_track_without_new_announcement() -> None:
     assert "-ss 90.00" in h.voice.sources[1].before_options
     assert h.player.position >= 90
     assert h.events.log == ["start A"]
+    assert h.events.state_changes == 1  # reported once the seeked source plays
     with pytest.raises(MusicError, match="only 5:00 long"):
         h.player.seek(300)
     await h.player.close()
@@ -254,6 +259,7 @@ async def test_pause_resume_tracks_position() -> None:
     assert not h.player.is_paused
     with pytest.raises(MusicError, match="isn't paused"):
         h.player.resume()
+    assert h.events.state_changes == 2  # failed attempts report nothing
     await h.player.close()
 
 
@@ -499,6 +505,8 @@ async def test_volume_applies_to_playing_source() -> None:
     source = h.player._source
     assert source is not None
     assert source.volume == pytest.approx(1.2)
+    h.player.set_loop(LoopMode.QUEUE)
+    assert h.events.state_changes == 2
     await h.player.close()
 
 

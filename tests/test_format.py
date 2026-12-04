@@ -1,6 +1,15 @@
 import pytest
 
-from musicbot.ui.format import escape, format_duration, md_link, parse_timestamp, progress_bar
+from musicbot.ui.format import (
+    MAX_REFRESH_SECONDS,
+    MIN_REFRESH_SECONDS,
+    escape,
+    format_duration,
+    md_link,
+    next_refresh_delay,
+    parse_timestamp,
+    progress_bar,
+)
 
 
 @pytest.mark.parametrize(
@@ -29,6 +38,17 @@ def test_progress_bar() -> None:
     assert progress_bar(50, 100, width=10) == "▬" * 5 + "🔘" + "▬" * 4
     assert progress_bar(100, 100, width=10) == "▬" * 9 + "🔘"
     assert progress_bar(10, None, width=4) == "▬" * 4
+
+
+def test_next_refresh_delay_waits_for_the_next_cell() -> None:
+    # 180 s over 18 cells: one cell every 10 s.
+    assert next_refresh_delay(0, 180) == pytest.approx(10)
+    assert next_refresh_delay(13, 180) == pytest.approx(7)
+    # Just before a boundary: held back to the minimum, not a burst of edits.
+    assert next_refresh_delay(19.5, 180) == MIN_REFRESH_SECONDS
+    # Long track: cells of 200 s, capped so the time text still moves.
+    assert next_refresh_delay(0, 3600) == MAX_REFRESH_SECONDS
+    assert next_refresh_delay(10, None) == MAX_REFRESH_SECONDS
 
 
 def test_escape_and_link() -> None:

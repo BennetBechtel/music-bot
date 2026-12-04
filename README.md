@@ -45,6 +45,9 @@ musicbot/
   public embed page instead, so it needs no Spotify account or keys.
 - Only YouTube and Spotify URLs are accepted. Other URLs are rejected rather than handed
   to yt-dlp, which could otherwise be made to fetch arbitrary LAN addresses.
+- The "Now playing" message is edited when its progress knob moves one cell (every 5-15 s,
+  to stay well under Discord's edit rate limit) and right after a pause, seek, volume or
+  loop change. Between edits, Discord itself counts down the "ends in …" time.
 - State lives in memory only. A restart empties the queues.
 
 ## Limitations

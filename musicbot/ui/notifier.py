@@ -43,6 +43,10 @@ class ChannelNotifier:
         if reason:
             await self._send(reason)
 
+    def state_changed(self, player: GuildPlayer) -> None:
+        if self._view is not None:
+            self._view.poke()
+
     async def _send(
         self,
         content: str | None = None,

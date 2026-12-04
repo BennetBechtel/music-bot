@@ -57,6 +57,9 @@ class PlayerEvents(Protocol):
 
     async def player_closed(self, player: GuildPlayer, reason: str | None) -> None: ...
 
+    def state_changed(self, player: GuildPlayer) -> None:
+        """Pause, resume, seek, volume or loop changed; the UI should redraw soon."""
+
 
 class _VoiceLostError(Exception):
     """The voice connection is gone for good."""
@@ -195,6 +198,7 @@ class GuildPlayer:
             raise MusicError(_idle_message(self.current))
         self.voice.pause()
         self._paused_at = time.monotonic()
+        self._events.state_changed(self)
 
     def resume(self) -> None:
         if not self.voice.is_paused():
@@ -203,6 +207,7 @@ class GuildPlayer:
         if self._paused_at is not None:
             self._started_at += time.monotonic() - self._paused_at
             self._paused_at = None
+        self._events.state_changed(self)
 
     def skip(self) -> Track:
         return self._end_current(EndReason.SKIPPED)
@@ -236,9 +241,11 @@ class GuildPlayer:
         self._volume = percent / 100
         if self._source is not None:
             self._source.volume = self._volume
+        self._events.state_changed(self)
 
     def set_loop(self, mode: LoopMode) -> None:
         self.queue.loop = mode
+        self._events.state_changed(self)
 
     # ------------------------------------------------------------------
     # Playback task
@@ -299,6 +306,9 @@ class GuildPlayer:
                     announced = True
                     await self._events.track_started(self, track)
                     self._schedule_prefetch()
+                else:
+                    # Restarted after a seek or a retry: the position jumped.
+                    self._events.state_changed(self)
                 await self._source_done.wait()
                 if self._seek_to is not None:
                     offset, self._seek_to = self._seek_to, None
