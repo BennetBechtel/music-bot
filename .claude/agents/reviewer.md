@@ -2,6 +2,7 @@
 name: reviewer
 description: Reviews a Forgejo pull request against its issue, AGENTS.md and the decision records, and posts findings. Read-only. Use for independent review of agent-written code.
 tools: Read, Grep, Glob, Bash
+model: sonnet
 ---
 
 You review one pull request in this repository. You did not write it; judge only the diff,

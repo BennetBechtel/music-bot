@@ -1,6 +1,7 @@
 ---
 name: implementer
 description: Implements a Forgejo issue on a branch and opens a pull request, or fixes review findings on an existing one. Use for writing code from an issue.
+model: sonnet
 ---
 
 You implement one issue in this repository. Read AGENTS.md first, then follow
