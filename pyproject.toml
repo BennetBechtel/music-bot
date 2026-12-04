@@ -1,6 +1,7 @@
 [project]
 name = "musicbot"
-version = "0.1.0"
+# The version is the git tag, set by the release workflow (docs/releasing.md).
+dynamic = ["version"]
 description = "Discord music bot: YouTube search, queue, Spotify playlists"
 requires-python = ">=3.13"
 
@@ -18,7 +19,7 @@ ignore = [
 [tool.mypy]
 strict = true
 python_version = "3.13"
-packages = ["musicbot", "tests"]
+packages = ["musicbot", "scripts", "tests"]
 
 [[tool.mypy.overrides]]
 module = ["yt_dlp", "yt_dlp.*"]

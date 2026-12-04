@@ -15,8 +15,11 @@ description: Implement a Forgejo issue end to end, from branch to open pull requ
 6. `git push -u origin <branch>`, then open the pull request:
 
    ```
-   tea pulls create --base master --head <branch> --title "<title>" --description "<body>"
+   tea pulls create --base master --head <branch> --title "<title>" --description "<body>" \
+     --labels release:<level>
    ```
+
+   Pick exactly one release label with `docs/releasing.md`; merging releases it automatically.
 
    The description becomes the squash commit message on master, so write it as one:
 
@@ -24,6 +27,8 @@ description: Implement a Forgejo issue end to end, from branch to open pull requ
    <What changed and why, 1-3 short paragraphs.>
 
    Closes #<N>
+
+   Release: <level>, because <one line>.
 
    ## Verification
    - scripts/check.sh passes; tests added: ...

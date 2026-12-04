@@ -12,7 +12,7 @@ This file is a map. Details live in the files it points to; keep it short.
   If a task names an issue, read it first.
 - Plans for bigger features: [docs/plans/](docs/plans/)
 - Saved pages that scraping tests run against: [tests/fixtures/](tests/fixtures/)
-- Repeatable workflows: [.claude/skills/](.claude/skills/) (`check`, `add-command`, `release`,
+- Repeatable workflows: [.claude/skills/](.claude/skills/) (`check`, `add-command`,
   `write-issue`, `work-issue`, `review-pr`, `issue-loop`); subagents in [.claude/agents/](.claude/agents/)
 
 ## How work flows
@@ -25,6 +25,8 @@ through pull requests with green CI, and only the user merges.
 - The pull request is squash-merged; its description becomes the commit message on master.
   Write it as one: what changed and why, `Closes #N`.
 - Decision records cite pull requests (`!12`), not branch commits, which squashing rewrites.
+- Every pull request gets exactly one `release:*` label; merging releases automatically.
+  Which label: [docs/releasing.md](docs/releasing.md). Agents never tag or deploy.
 
 ## Done means
 
@@ -45,7 +47,7 @@ Docs are part of every change, in the same commit. Nobody will ask you to update
 | Behaviour a user or operator would notice, a limit, a workaround | README "How it works" / "Limitations" |
 | A dependency pin, a source, URL handling | The matching record in `docs/decisions/`; reversing one = new record |
 | A non-obvious choice someone might later "fix" | New record in `docs/decisions/` |
-| How the project is built, checked or released | README "Development"/"Release", the matching skill, CI |
+| How the project is built, checked or released | README "Development"/"Release", `docs/releasing.md`, the matching skill, CI |
 | A convention, or something the user had to correct you on | This file |
 | A file that docs point to (move, delete) | The links (tested) |
 

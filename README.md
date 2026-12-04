@@ -98,11 +98,8 @@ curl localhost:8090/health
 
 ## Release
 
-`git tag v0.1.0 && git push origin v0.1.0` builds and pushes the image (repo secret
-`REGISTRY_TOKEN`, see `.forgejo/workflows/release.yml`). Then in fleet:
-
-1. Once: `sops secrets/bravo.yaml` → `apps: musicbot: discord-token: '<token>'`
-2. Bump the tag in `hosts/bravo/configuration.nix` (`fleet.services.apps.containers.musicbot`)
-   and `colmena apply --on bravo`.
+Automatic: every pull request has a `release:major|minor|patch|none` label, and merging to
+master creates the next version tag and builds the image. Deploying to bravo stays manual
+(`colmena apply`). Rules, secrets and deploy steps: [docs/releasing.md](docs/releasing.md).
 
 Logs: `journalctl -u podman-app-musicbot -f` on bravo.

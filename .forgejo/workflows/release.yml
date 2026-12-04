@@ -1,17 +1,50 @@
-# Tag v* -> image git.<domain>/<owner>/<repo>:<tag> in the Forgejo registry.
-# Repo secret REGISTRY_TOKEN: access token with write:package.
+# Every merge to master: the release:* labels of the pull requests merged since the last
+# tag decide the next version; the workflow creates the tag and builds the image
+# git.<domain>/<owner>/<repo>:<tag>. Pushing a v* tag by hand builds that tag. Deploying
+# stays manual. Rules and secrets: docs/releasing.md.
+name: release
 on:
   push:
+    branches: [master]
     tags: ["v*"]
 
 jobs:
+  version:
+    runs-on: docker
+    container:
+      image: python:3.13-slim
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      # actions/checkout is a Node action; the slim Python image has no Node or git.
+      - run: apt-get update -qq && apt-get install -y -qq nodejs git
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # all commits and tags, to find the last release
+      - id: tag
+        env:
+          TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/*) echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT" ;;
+            *)
+              git config --global --add safe.directory "$PWD"
+              python scripts/release.py next-tag
+              ;;
+          esac
+
   image:
+    needs: version
+    if: needs.version.outputs.tag != ''
     runs-on: docker
     steps:
       - uses: actions/checkout@v4
-      - run: |
+      - env:
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
           host=${GITHUB_SERVER_URL#https://}
-          image=$host/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}
+          image=$host/${GITHUB_REPOSITORY,,}:$TAG
           echo "${{ secrets.REGISTRY_TOKEN }}" | docker login "$host" -u "${{ github.actor }}" --password-stdin
           docker build -t "$image" .
           docker push "$image"
+          echo "Pushed $image"

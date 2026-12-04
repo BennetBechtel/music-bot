@@ -4,6 +4,8 @@ on:
   push:
     branches: ["**"]
   pull_request:
+    # labeled/unlabeled: re-run when the release label changes
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 jobs:
   check:
@@ -14,6 +16,9 @@ jobs:
       # actions/checkout is a Node action; the slim Python image has no Node or git.
       - run: apt-get update -qq && apt-get install -y -qq nodejs git
       - uses: actions/checkout@v4
+      - name: Release label (docs/releasing.md)
+        if: github.event_name == 'pull_request'
+        run: python scripts/release.py check-label
       - run: pip install -q -r requirements-dev.txt
       - run: ruff format --check .
       - run: ruff check .

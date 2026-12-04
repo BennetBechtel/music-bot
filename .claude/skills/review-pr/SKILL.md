@@ -16,6 +16,8 @@ You only read and comment. Don't edit files, push, or merge.
    - AGENTS.md rules and decision records.
    - Tests: do they test the acceptance criteria, and would they fail without the change?
    - Docs: updated per "Keeping docs current"? Anything now untrue?
+   - Release label: exactly one, and the right one per `docs/releasing.md`? A wrong label
+     ships the wrong version, so treat it as a finding.
 4. Report only real problems, each with file:line, what goes wrong, and a concrete
    scenario. No style nits that ruff doesn't flag. Say "none" if there are none.
 5. Post it:
