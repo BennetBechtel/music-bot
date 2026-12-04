@@ -1,4 +1,4 @@
-# Tag v* -> image git.<domain>/<owner>/test_api:<tag> in the Forgejo registry.
+# Tag v* -> image git.<domain>/<owner>/<repo>:<tag> in the Forgejo registry.
 # Repo secret REGISTRY_TOKEN: access token with write:package.
 on:
   push:

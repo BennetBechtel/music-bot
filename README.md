@@ -30,7 +30,8 @@ musicbot/
                    player.py (GuildPlayer: one playback task per server), manager.py
   sources/         resolver.py (input -> tracks), youtube.py (yt-dlp), spotify.py
   cogs/music.py    slash commands and voice events
-  ui/              embeds, buttons/selects, channel notifier, text formatting
+  ui/              embeds.py, views.py (buttons/selects), notifier.py (channel
+                   messages), format.py (text formatting)
 ```
 
 - **YouTube** goes through yt-dlp, in worker threads. yt-dlp needs Deno for YouTube's
@@ -76,12 +77,14 @@ musicbot/
 
 ## Development
 
-Tests, lint and types run in a Python 3.13 container (the image's version):
+Tests, lint and types run in a Python 3.13 container (the image's version), same as CI:
 
 ```bash
-podman run --rm -v .:/src:Z -w /src python:3.13-slim sh -c \
-  'pip install -q -r requirements-dev.txt && ruff format --check . && ruff check . && mypy && pytest'
+scripts/check.sh        # add --fix to apply formatting and import fixes first
 ```
+
+`tests/test_docs.py` checks that this README matches the code (commands, settings, modules,
+links). Working with an agent: see [AGENTS.md](AGENTS.md).
 
 Run locally:
 

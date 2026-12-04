@@ -1,0 +1,20 @@
+# Lint, types and tests on every push and pull request. Same as the check in AGENTS.md.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: docker
+    container:
+      image: python:3.13-slim
+    steps:
+      # actions/checkout is a Node action; the slim Python image has no Node or git.
+      - run: apt-get update -qq && apt-get install -y -qq nodejs git
+      - uses: actions/checkout@v4
+      - run: pip install -q -r requirements-dev.txt
+      - run: ruff format --check .
+      - run: ruff check .
+      - run: mypy
+      - run: pytest
