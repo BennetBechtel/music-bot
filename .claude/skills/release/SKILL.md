@@ -4,7 +4,7 @@ description: Release a new version of the bot (tag, image build, deploy to bravo
 disable-model-invocation: true
 ---
 
-1. Make sure `master` is clean, pushed, and the check passes (`check` skill).
+1. Make sure `origin/master` has everything to release (merged pull requests) and its CI is green.
 2. Find the last tag (`git tag --sort=-v:refname | head -1`) and propose the next version.
    Summarize the commits since then. **Ask the user to confirm the version before tagging.**
 3. The user tags and pushes: `git tag vX.Y.Z && git push origin vX.Y.Z` (tagging is denied to

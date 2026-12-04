@@ -21,6 +21,7 @@ DOCS = [
     ROOT / "AGENTS.md",
     *sorted((ROOT / "docs").rglob("*.md")),
     *sorted((ROOT / ".claude" / "skills").rglob("*.md")),
+    *sorted((ROOT / ".claude" / "agents").rglob("*.md")),
 ]
 
 # Repo paths written in backticks, e.g. `musicbot/sources/spotify.py`.

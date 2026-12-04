@@ -9,7 +9,17 @@
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
-      "Bash(git show:*)"
+      "Bash(git show:*)",
+      "Bash(git fetch:*)",
+      "Bash(git switch:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push -u origin:*)",
+      "Bash(git push origin:*)",
+      "Bash(tea issues:*)",
+      "Bash(tea pulls:*)",
+      "Bash(tea comment:*)",
+      "Bash(tea labels:*)"
     ],
     "deny": [
       "Read(./.env)",
@@ -17,7 +27,18 @@
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
       "Bash(git tag:*)",
-      "Bash(git push origin v*)"
+      "Bash(git push origin v*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git push origin master:*)",
+      "Bash(git push -u origin master:*)",
+      "Bash(git push origin HEAD:master:*)",
+      "Read(~/.config/tea/**)",
+      "Bash(git push origin --delete:*)",
+      "Bash(tea pulls merge:*)",
+      "Bash(tea pull merge:*)",
+      "Bash(tea pr merge:*)",
+      "Bash(tea login:*)",
+      "Bash(tea repos delete:*)"
     ]
   },
   "hooks": {

@@ -12,7 +12,19 @@ This file is a map. Details live in the files it points to; keep it short.
   If a task names an issue, read it first.
 - Plans for bigger features: [docs/plans/](docs/plans/)
 - Saved pages that scraping tests run against: [tests/fixtures/](tests/fixtures/)
-- Repeatable workflows: [.claude/skills/](.claude/skills/) (`check`, `add-command`, `release`)
+- Repeatable workflows: [.claude/skills/](.claude/skills/) (`check`, `add-command`, `release`,
+  `write-issue`, `work-issue`, `review-pr`, `issue-loop`); subagents in [.claude/agents/](.claude/agents/)
+
+## How work flows
+
+Issue (`write-issue`) → branch and pull request (`work-issue`) → independent review
+(`review-pr`) → the user merges. `issue-loop` runs the middle with subagents. Forgejo access
+is through `tea`, logged in as the `claude` account. Master is protected: changes land only
+through pull requests with green CI, and only the user merges.
+
+- The pull request is squash-merged; its description becomes the commit message on master.
+  Write it as one: what changed and why, `Closes #N`.
+- Decision records cite pull requests (`!12`), not branch commits, which squashing rewrites.
 
 ## Done means
 
