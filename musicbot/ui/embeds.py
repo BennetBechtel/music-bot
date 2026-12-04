@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-import time
 from collections.abc import Iterable, Sequence
 from typing import Any
 
@@ -46,10 +45,6 @@ def now_playing(player: GuildPlayer) -> discord.Embed:
             f"{state} {progress_bar(position, track.duration)} "
             f"`{format_duration(position)} / {format_duration(track.duration)}`"
         )
-        if track.duration and not player.is_paused:
-            # Discord renders this relative to the viewer's clock and counts it down itself.
-            ends = int(time.time() + track.duration - position)
-            value += f" · ends <t:{ends}:R>"
         embed.add_field(name="Progress", value=value, inline=False)
     embed.add_field(name="Requested by", value=f"<@{track.requester_id}>")
     embed.add_field(name="Loop", value=_LOOP_LABELS[player.queue.loop])

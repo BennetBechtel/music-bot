@@ -129,14 +129,13 @@ async def test_state_change_redraws_right_away() -> None:
 
 
 @pytest.mark.usefixtures("slow_refresh")
-async def test_end_time_is_shown_only_while_playing() -> None:
+async def test_progress_has_no_discord_timestamp() -> None:
     _, _, player = setup()
     fake = cast(FakePlayer, player)
     fake.current = make_track("A", duration=200)
     fake.position = 50.0
-    progress = embeds.now_playing(player).fields[0].value or ""
-    assert "· ends <t:" in progress
-    assert progress.endswith(":R>")
-    fake.is_paused = True
-    progress = embeds.now_playing(player).fields[0].value or ""
-    assert "<t:" not in progress
+    for paused in (False, True):
+        fake.is_paused = paused
+        progress = embeds.now_playing(player).fields[0].value or ""
+        assert "<t:" not in progress
+        assert progress.endswith("`0:50 / 3:20`")

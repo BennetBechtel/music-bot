@@ -47,7 +47,7 @@ musicbot/
   to yt-dlp, which could otherwise be made to fetch arbitrary LAN addresses.
 - The "Now playing" message is edited when its progress knob moves one cell (every 5-15 s,
   to stay well under Discord's edit rate limit) and right after a pause, seek, volume or
-  loop change. Between edits, Discord itself counts down the "ends in …" time.
+  loop change.
 - State lives in memory only. A restart empties the queues.
 
 ## Limitations
