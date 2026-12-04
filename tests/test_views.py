@@ -56,10 +56,22 @@ def make_view() -> NowPlayingView:
     return NowPlayingView(cast(GuildPlayer, FakePlayer()))
 
 
-async def test_queue_button_comes_after_loop() -> None:
+def buttons(view: NowPlayingView) -> list[discord.ui.Button[NowPlayingView]]:
+    return [item for item in view.children if isinstance(item, discord.ui.Button)]
+
+
+async def test_buttons_are_emoji_only_with_queue_last() -> None:
     view = make_view()
-    labels = [item.label for item in view.children if isinstance(item, discord.ui.Button)]
-    assert labels[-2:] == ["Loop: off", "Queue"]
+    assert [str(button.emoji) for button in buttons(view)] == ["⏸️", "⏭️", "⏹️", "🔁", "📜"]
+    assert all(button.label is None for button in buttons(view))
+
+
+async def test_pause_button_switches_emoji() -> None:
+    view = make_view()
+    cast(FakePlayer, view.player).is_paused = True
+    view._sync_labels()
+    assert str(view.toggle_pause.emoji) == "▶️"
+    assert view.toggle_pause.label is None
 
 
 async def test_queue_button_is_open_to_non_listeners_but_controls_are_not() -> None:

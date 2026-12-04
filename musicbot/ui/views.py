@@ -151,16 +151,16 @@ class NowPlayingView(_BaseView):
         return True
 
     def _sync_labels(self) -> None:
-        self.toggle_pause.label = "Resume" if self.player.is_paused else "Pause"
+        # Emoji only: five labelled buttons are wider than the embed. The loop mode is shown
+        # in the embed's "Loop" field.
         self.toggle_pause.emoji = "▶️" if self.player.is_paused else "⏸️"
-        self.cycle_loop.label = f"Loop: {self.player.queue.loop}"
 
     async def _redraw(self, interaction: discord.Interaction) -> None:
         self._sync_labels()
         self._last_edit = time.monotonic()
         await interaction.response.edit_message(embed=embeds.now_playing(self.player), view=self)
 
-    @discord.ui.button(label="Pause", emoji="⏸️", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(emoji="⏸️", style=discord.ButtonStyle.secondary)
     async def toggle_pause(
         self, interaction: discord.Interaction, _: discord.ui.Button[Any]
     ) -> None:
@@ -170,14 +170,14 @@ class NowPlayingView(_BaseView):
             self.player.pause()
         await self._redraw(interaction)
 
-    @discord.ui.button(label="Skip", emoji="⏭️", style=discord.ButtonStyle.primary)
+    @discord.ui.button(emoji="⏭️", style=discord.ButtonStyle.primary)
     async def skip(self, interaction: discord.Interaction, _: discord.ui.Button[Any]) -> None:
         track = self.player.skip()
         await interaction.response.send_message(
             f"⏭️ {interaction.user.mention} skipped **{escape(track.title)}**."
         )
 
-    @discord.ui.button(label="Stop", emoji="⏹️", style=discord.ButtonStyle.danger)
+    @discord.ui.button(emoji="⏹️", style=discord.ButtonStyle.danger)
     async def stop_playback(
         self, interaction: discord.Interaction, _: discord.ui.Button[Any]
     ) -> None:
@@ -186,12 +186,12 @@ class NowPlayingView(_BaseView):
             f"⏹️ {interaction.user.mention} stopped playback and cleared the queue."
         )
 
-    @discord.ui.button(label="Loop: off", emoji="🔁", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(emoji="🔁", style=discord.ButtonStyle.secondary)
     async def cycle_loop(self, interaction: discord.Interaction, _: discord.ui.Button[Any]) -> None:
         self.player.set_loop(_NEXT_LOOP[self.player.queue.loop])
         await self._redraw(interaction)
 
-    @discord.ui.button(label="Queue", emoji="📜", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(emoji="📜", style=discord.ButtonStyle.secondary)
     async def show_queue(self, interaction: discord.Interaction, _: discord.ui.Button[Any]) -> None:
         """Like /queue, but only the clicker sees it, so clicks don't flood the channel."""
         view = QueueView(self.player, interaction.user.id, 1)
