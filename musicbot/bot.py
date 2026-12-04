@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import ctypes.util
 import logging
 
@@ -12,6 +13,7 @@ from discord.ext import commands
 from musicbot.audio.manager import PlayerManager
 from musicbot.cogs.music import Music
 from musicbot.config import Settings
+from musicbot.diagnostics import log_if_late, watch_event_loop
 from musicbot.health import HealthServer
 from musicbot.sources.resolver import Resolver
 from musicbot.sources.spotify import SpotifyClient
@@ -48,9 +50,11 @@ class MusicBot(commands.Bot):
         self.health = HealthServer(self, settings.port)
         self._session: aiohttp.ClientSession | None = None
         self._players: PlayerManager | None = None
+        self._loop_watchdog: asyncio.Task[None] | None = None
 
     async def setup_hook(self) -> None:
         load_opus()
+        self._loop_watchdog = asyncio.create_task(watch_event_loop(), name="loop-watchdog")
 
         self._session = aiohttp.ClientSession()
         youtube = YouTubeClient()
@@ -84,7 +88,12 @@ class MusicBot(commands.Bot):
             len(self.guilds),
         )
 
+    async def on_interaction(self, interaction: discord.Interaction) -> None:
+        log_if_late(interaction)
+
     async def close(self) -> None:
+        if self._loop_watchdog is not None:
+            self._loop_watchdog.cancel()
         if self._players is not None:
             await self._players.close_all()
         await self.health.stop()

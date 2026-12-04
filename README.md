@@ -25,6 +25,7 @@ Only people in the bot's voice channel can control playback. The bot leaves afte
 musicbot/
   __main__.py      entry point, signal handling        config.py   env vars -> Settings
   bot.py           intents, wiring, command sync        health.py   GET /health
+  diagnostics.py   logs event-loop stalls and late button clicks
   checks.py        voice-channel permission checks      errors.py   MusicError (user-facing)
   audio/           track.py (Track, Stream), queue.py (TrackQueue, loop modes),
                    player.py (GuildPlayer: one playback task per server), manager.py,
@@ -48,6 +49,9 @@ musicbot/
 - The "Now playing" message is edited when its progress knob moves one cell (every 5-15 s,
   to stay well under Discord's edit rate limit) and right after a pause, seek, volume or
   loop change.
+- When buttons feel slow, check the logs: `Event loop was blocked for N s` means the bot
+  itself was stuck; `Interaction … reached the bot N s after the click` without such a line
+  points at Discord or the network (or a wrong clock on the host).
 - State lives in memory only. A restart empties the queues.
 
 ## Limitations
