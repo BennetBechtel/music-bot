@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from typing import Any
 
 import discord
+from discord import app_commands
 
 from musicbot.audio.player import GuildPlayer
 from musicbot.audio.track import Track
@@ -110,3 +112,21 @@ def added(
         lines.append(f"{skipped} tracks didn't fit, the queue is full.")
     lines.extend(notices)
     return discord.Embed(description="\n".join(lines), color=COLOR)
+
+
+def command_usage(command: app_commands.Command[Any, ..., Any]) -> str:
+    """``/move <source> <destination>``; optional parameters in brackets."""
+    params = " ".join(
+        f"<{param.display_name}>" if param.required else f"[{param.display_name}]"
+        for param in command.parameters
+    )
+    return f"/{command.qualified_name} {params}".rstrip()
+
+
+def help_page(commands: Iterable[app_commands.Command[Any, ..., Any]]) -> discord.Embed:
+    lines = [f"`{command_usage(command)}` {command.description}" for command in commands]
+    embed = discord.Embed(title="Commands", description="\n".join(lines), color=COLOR)
+    embed.set_footer(
+        text="<required> [optional] · Only people in my voice channel can control playback."
+    )
+    return embed

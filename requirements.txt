@@ -1,3 +1,7 @@
 aiohttp==3.14.5
+# davey 0.2 changed how DAVE (voice E2EE) keys are rotated and discord.py 2.7.1 doesn't
+# handle it yet: the bot appears to speak, but listeners hear silence. Drop this pin once
+# a discord.py release supports davey 0.2.
+davey==0.1.7
 discord.py[voice]==2.7.1
 yt-dlp[default]==2026.11.23

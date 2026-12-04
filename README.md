@@ -14,7 +14,7 @@ Spotify tracks, albums and playlists, with a per-server queue. Slash commands on
 | `/skipto <pos>` `/seek <1:30>` `/volume [0-150]` `/loop off\|track\|queue` | |
 | `/nowplaying` `/queue [page]` | With buttons (pause, skip, stop, loop / page through) |
 | `/remove <pos>` `/move <from> <to>` `/shuffle` `/clear` | Queue editing |
-| `/join` `/leave` | |
+| `/join` `/leave` `/help` | `/help` lists all commands (only visible to you) |
 
 Only people in the bot's voice channel can control playback. The bot leaves after
 `IDLE_TIMEOUT` seconds with nothing to play or nobody listening.

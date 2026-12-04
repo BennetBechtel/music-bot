@@ -293,6 +293,20 @@ class Music(commands.Cog):
         await interaction.response.send_message(f"🧹 Removed {count} tracks from the queue.")
 
     # ------------------------------------------------------------------
+    # Info
+    # ------------------------------------------------------------------
+
+    @app_commands.command(description="Show all commands")
+    async def help(self, interaction: discord.Interaction) -> None:
+        # Built from the registered commands, so it always matches what exists.
+        commands_ = [
+            command
+            for command in self.walk_app_commands()
+            if isinstance(command, app_commands.Command)
+        ]
+        await interaction.response.send_message(embed=embeds.help_page(commands_), ephemeral=True)
+
+    # ------------------------------------------------------------------
     # Events
     # ------------------------------------------------------------------
 
