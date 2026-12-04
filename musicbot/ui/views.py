@@ -7,7 +7,7 @@ import contextlib
 import logging
 import time
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, cast
 
 import discord
 
@@ -145,7 +145,9 @@ class NowPlayingView(_BaseView):
         if self.player.closed:
             await send_error(interaction, "I'm not playing anything anymore.")
             return False
-        ensure_listener(interaction, self.player)  # MusicError goes to on_error
+        custom_id = cast(dict[str, Any], interaction.data or {}).get("custom_id")
+        if custom_id != self.show_queue.custom_id:  # looking at the queue is open to everyone
+            ensure_listener(interaction, self.player)  # MusicError goes to on_error
         return True
 
     def _sync_labels(self) -> None:
@@ -188,6 +190,15 @@ class NowPlayingView(_BaseView):
     async def cycle_loop(self, interaction: discord.Interaction, _: discord.ui.Button[Any]) -> None:
         self.player.set_loop(_NEXT_LOOP[self.player.queue.loop])
         await self._redraw(interaction)
+
+    @discord.ui.button(label="Queue", emoji="📜", style=discord.ButtonStyle.secondary)
+    async def show_queue(self, interaction: discord.Interaction, _: discord.ui.Button[Any]) -> None:
+        """Like /queue, but only the clicker sees it, so clicks don't flood the channel."""
+        view = QueueView(self.player, interaction.user.id, 1)
+        await interaction.response.send_message(
+            embed=embeds.queue_page(self.player, view.page), view=view, ephemeral=True
+        )
+        view.message = await interaction.original_response()
 
 
 class QueueView(_InvokerOnlyView):

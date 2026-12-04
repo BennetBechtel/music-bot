@@ -12,7 +12,7 @@ Spotify tracks, albums and playlists, with a per-server queue. Slash commands on
 | `/search <query>` | Pick one of the top 5 YouTube results |
 | `/pause` `/resume` `/skip` `/stop` | `/stop` clears the queue and stays in the channel |
 | `/skipto <pos>` `/seek <1:30>` `/volume [0-150]` `/loop off\|track\|queue` | |
-| `/nowplaying` `/queue [page]` | With buttons (pause, skip, stop, loop / page through) |
+| `/nowplaying` `/queue [page]` | With buttons (pause, skip, stop, loop, queue / page through) |
 | `/remove <pos>` `/move <from> <to>` `/shuffle` `/clear` | Queue editing |
 | `/join` `/leave` `/help` | `/help` lists all commands (only visible to you) |
 
